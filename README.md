@@ -38,6 +38,15 @@ Available scripts (from `package.json`):
 - This project uses Astro with integrations for Tailwind, MDX, sitemap generation, and image processing.
 - Path aliases are configured in Vite (see `astro.config.mjs`) and map `@` prefixes to `src/` folders.
 
+## Dependency updates
+
+[Renovate](https://docs.renovatebot.com/) is configured in `renovate.json`. It does nothing until the Renovate GitHub App is installed on this repo or a Renovate workflow is added. Once it runs:
+
+- New update PRs open on Thursday mornings (UK time). Lockfile refreshes run on Monday mornings.
+- A release must be 3 days old before Renovate suggests it. `pnpm-workspace.yaml` also makes pnpm reject packages less than 24 hours old, so keep Renovate's wait at or above that.
+- All minor and patch updates come as one PR, so they don't conflict over `pnpm-lock.yaml`. Majors come one PR each, because they can need code changes.
+- Prettier and its Astro and Tailwind plugins are pinned to exact versions and get their own PR. A release that changes formatting then fails only that PR, not every other update. To accept it, check out the branch, run `pnpm format` and push.
+
 ## Deployment
 
 This is a static site and works well with hosts like Vercel, Netlify, or Cloudflare Pages. Typical deploy steps:

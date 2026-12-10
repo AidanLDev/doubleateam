@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/London",
+  "labels": ["dependencies"],
+  "schedule": ["before 10am on thursday"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "bump",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 10am on monday"]
+  },
+  "packageRules": [
+    {
+      "description": "One PR for all non-major updates, so they never conflict with each other over pnpm-lock.yaml",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-non-major"
+    },
+    {
+      "description": "Prettier and its plugins can change output in any release. Keep them pinned and in their own PR, so a formatting change fails only that PR instead of blocking every other update",
+      "matchPackageNames": ["prettier", "prettier-plugin-astro", "prettier-plugin-tailwindcss"],
+      "rangeStrategy": "pin",
+      "groupName": "prettier",
+      "groupSlug": "prettier"
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major-update"]
+    }
+  ],
+  "commitMessagePrefix": "chore(deps):"
+}
