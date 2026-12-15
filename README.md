@@ -40,12 +40,13 @@ Available scripts (from `package.json`):
 
 ## Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) is configured in `renovate.json`. It does nothing until the Renovate GitHub App is installed on this repo or a Renovate workflow is added. Once it runs:
+[Renovate](https://docs.renovatebot.com/) runs as a GitHub App and reads `renovate.json`. Open updates are listed in the "Dependency Dashboard" issue.
 
 - New update PRs open on Thursday mornings (UK time). Lockfile refreshes run on Monday mornings.
 - A release must be 3 days old before Renovate suggests it. `pnpm-workspace.yaml` also makes pnpm reject packages less than 24 hours old, so keep Renovate's wait at or above that.
 - All minor and patch updates come as one PR, so they don't conflict over `pnpm-lock.yaml`. Majors come one PR each, because they can need code changes.
 - Prettier and its Astro and Tailwind plugins are pinned to exact versions and get their own PR. A release that changes formatting then fails only that PR, not every other update. To accept it, check out the branch, run `pnpm format` and push.
+- Every update PR, majors included, merges itself once the required `Lint & Build` check passes. The deploy runs the E2E tests before deploying, so an update that breaks the site fails the deploy and the live site stays as it was. A PR that fails CI stays open until it's fixed.
 
 ## Deployment
 
