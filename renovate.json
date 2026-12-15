@@ -6,6 +6,9 @@
   "schedule": ["before 10am on thursday"],
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
   "rangeStrategy": "bump",
   "lockFileMaintenance": {
     "enabled": true,
