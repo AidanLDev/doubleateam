@@ -24,7 +24,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.34.10
 
       - name: Install dependencies
         # Fail if pnpm-lock.yaml is out of date, so CI tests exactly the versions in the lockfile
