@@ -1,3 +1,3 @@
-import { atom, map } from 'nanostores'
+import { atom } from 'nanostores'
 
 export const blogFilter = atom('')
