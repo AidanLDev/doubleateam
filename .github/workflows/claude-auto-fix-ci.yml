@@ -1,0 +1,166 @@
+name: Claude auto-fix CI
+
+# When a watched workflow fails on one of this repo's own branches, Claude Code
+# (signed in with a Claude Pro/Max subscription token) reads the failure logs,
+# fixes the code, and this workflow opens a PR with the fix into the failing branch.
+#
+# Setup: run `claude setup-token` locally and save the token as the repo secret
+# CLAUDE_CODE_OAUTH_TOKEN. Workflow_run triggers only fire once this file is on
+# the default branch.
+#
+# Security: this runs code from the failing branch with write access to the repo.
+# Fork PRs are excluded, but anyone who can push a branch here controls what runs.
+
+on:
+  workflow_run:
+    workflows: ['CI', 'Deploy']
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: claude-auto-fix-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  auto-fix:
+    # Failures only, from this repo's own branches (never forks), and never on Claude's own fix branches
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !startsWith(github.event.workflow_run.head_branch, 'claude-auto-fix-ci/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      # Failed jobs with this exact name are ignored, e.g. "Deploy" if deploy failures
+      # are usually credentials/infra. Empty = Claude looks at every failed job.
+      SKIP_JOBS: ''
+
+    steps:
+      - name: Checkout failing commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Collect failure logs
+        id: logs
+        run: |
+          # Skip if the branch has moved on: the newer commit gets its own CI run
+          TIP=$(git ls-remote origin "refs/heads/$HEAD_BRANCH" | cut -f1)
+          if [ "$TIP" != "$HEAD_SHA" ]; then
+            echo "Branch $HEAD_BRANCH has moved past $HEAD_SHA; skipping." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          FAILED=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs \
+            --jq '.jobs[] | select(.conclusion == "failure") | .name')
+          FIXABLE=$(printf '%s\n' "$FAILED" | grep -vxF -e "$SKIP_JOBS" | grep -v '^$' || true)
+          if [ -z "$FIXABLE" ]; then
+            echo "Only skipped jobs failed ($(echo $FAILED)); nothing for Claude to fix." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed | tail -n 800 > .claude-ci-failure.log || true
+          {
+            echo "proceed=true"
+            echo "failed_jobs=$(printf '%s\n' "$FIXABLE" | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        if: steps.logs.outputs.proceed == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js
+        if: steps.logs.outputs.proceed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.logs.outputs.proceed == 'true'
+        # Not fatal: a broken lockfile may be the very thing to fix
+        continue-on-error: true
+        run: pnpm install --frozen-lockfile
+
+      - name: Let Claude fix it
+        if: steps.logs.outputs.proceed == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            The "${{ github.event.workflow_run.name }}" workflow failed in ${{ github.repository }}
+            on branch ${{ github.event.workflow_run.head_branch }} (commit ${{ github.event.workflow_run.head_sha }}).
+            Run: ${{ github.event.workflow_run.html_url }}
+            Failed jobs: ${{ steps.logs.outputs.failed_jobs }}
+
+            The failed steps' logs (last 800 lines) are in .claude-ci-failure.log.
+            The workflow definitions are in .github/workflows/. Dependencies are installed with pnpm.
+
+            Your job:
+            1. Read the log and find the root cause of each failure.
+            2. Fix it in the source code with the smallest correct change. Fix the code, not the
+               test, unless the test itself is clearly wrong. Never skip, delete or weaken tests or
+               lint rules to make CI pass.
+            3. Re-run the failing commands locally (for example pnpm format:check, pnpm lint,
+               pnpm test, pnpm build) to confirm they pass. Browser/E2E tests cannot run here,
+               so fix those by reading the code.
+            4. Do not edit anything under .github/workflows/, and do not commit or push: the
+               workflow commits and opens the PR for you.
+            5. Write a short markdown summary of the cause and your fix to .claude-fix-summary.md.
+
+            If the failure is not caused by the code (expired secrets, cloud/infra outages,
+            network flakes, rate limits), change no files and explain why in .claude-fix-summary.md.
+          claude_args: >-
+            --max-turns 40
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,LS,Bash(pnpm:*),Bash(npx:*),Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+
+      - name: Open a PR with the fix
+        if: steps.logs.outputs.proceed == 'true'
+        run: |
+          SUMMARY_FILE="$RUNNER_TEMP/summary.md"
+          if [ -s .claude-fix-summary.md ]; then mv .claude-fix-summary.md "$SUMMARY_FILE"
+          else echo "Claude left no summary." > "$SUMMARY_FILE"; fi
+          rm -f .claude-ci-failure.log
+          # GITHUB_TOKEN cannot push workflow-file changes, so drop any
+          git checkout -- .github/workflows 2>/dev/null || true
+
+          if [ -z "$(git status --porcelain)" ]; then
+            { echo "### Claude made no changes"; cat "$SUMMARY_FILE"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          SAFE=$(printf '%s' "$HEAD_BRANCH" | tr -c 'a-zA-Z0-9._-' '-')
+          FIX_BRANCH="claude-auto-fix-ci/${SAFE}-${RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$FIX_BRANCH"
+          git add -A
+          { echo "fix: failing $WORKFLOW_NAME on $HEAD_BRANCH"; echo; cat "$SUMMARY_FILE"; } > "$RUNNER_TEMP/commit-msg.txt"
+          git commit -F "$RUNNER_TEMP/commit-msg.txt"
+          git push origin "$FIX_BRANCH"
+
+          {
+            echo "Automated fix for the failed [$WORKFLOW_NAME run]($RUN_URL) on \`$HEAD_BRANCH\`."
+            echo
+            cat "$SUMMARY_FILE"
+            echo
+            echo "---"
+            echo "Opened by the Claude auto-fix workflow. PRs opened with GITHUB_TOKEN don't trigger CI on their own: review the diff, then merge (CI runs on $HEAD_BRANCH afterwards)."
+          } > "$RUNNER_TEMP/body.md"
+          PR_URL=$(gh pr create --base "$HEAD_BRANCH" --head "$FIX_BRANCH" \
+            --title "Fix failing $WORKFLOW_NAME on $HEAD_BRANCH" --body-file "$RUNNER_TEMP/body.md")
+          echo "Opened $PR_URL" | tee -a "$GITHUB_STEP_SUMMARY"
