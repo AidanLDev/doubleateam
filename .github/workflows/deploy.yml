@@ -47,6 +47,11 @@ jobs:
     needs: e2e
     # Longer than the test jobs: stopping an SST deploy part-way can leave its state locked
     timeout-minutes: 30
+    # One deploy at a time. Two at once fail with SST's "concurrent update" lock, which happens
+    # when Renovate merges PRs in quick succession. A newer waiting deploy replaces an older one.
+    concurrency:
+      group: sst-production
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
