@@ -10,6 +10,7 @@ jobs:
   build:
     name: Lint & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -26,7 +27,8 @@ jobs:
           version: 10
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        # Fail if pnpm-lock.yaml is out of date, so CI tests exactly the versions in the lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Check formatting (Prettier)
         run: pnpm format:check

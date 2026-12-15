@@ -14,12 +14,23 @@
     "enabled": true,
     "schedule": ["before 10am on monday"]
   },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "addLabels": ["security"]
+  },
+  "osvVulnerabilityAlerts": true,
   "packageRules": [
     {
       "description": "One PR for all non-major updates, so they never conflict with each other over pnpm-lock.yaml",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "all non-major dependencies",
       "groupSlug": "all-non-major"
+    },
+    {
+      "description": "Update the Playwright container image in deploy.yml together with @playwright/test, so the browsers in the image always match the test runner",
+      "matchPackageNames": ["@playwright/test", "playwright", "mcr.microsoft.com/playwright"],
+      "groupName": "playwright",
+      "groupSlug": "playwright"
     },
     {
       "description": "Prettier and its plugins can change output in any release. Keep them pinned and in their own PR, so a formatting change fails only that PR instead of blocking every other update",
