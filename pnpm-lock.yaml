@@ -30,7 +30,7 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1(nanostores@1.5.5)(preact@10.29.8)
       '@sentry/astro':
-        specifier: ^11.28.0
+        specifier: ^11.29.0
         version: 11.29.0(astro@7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))
       astro-sst:
         specifier: 3.1.4
@@ -52,7 +52,7 @@ importers:
         version: 6.0.3
     devDependencies:
       '@astrojs/mdx':
-        specifier: ^8.2.0
+        specifier: ^8.2.1
         version: 8.2.1(@astrojs/markdown-satteri@0.5.1)(astro@7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))
       '@astrojs/partytown':
         specifier: ^2.1.9
@@ -76,16 +76,16 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))
       '@typescript-eslint/eslint-plugin':
-        specifier: ^8.76.0
+        specifier: ^8.77.0
         version: 8.77.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       '@typescript-eslint/parser':
-        specifier: ^8.76.0
+        specifier: ^8.77.0
         version: 8.77.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       accessible-astro-components:
         specifier: ^5.9.1
         version: 5.9.1(astro@7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))
       astro:
-        specifier: ^7.5.2
+        specifier: ^7.5.3
         version: 7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1)
       astro-compress:
         specifier: 2.4.4
@@ -112,7 +112,7 @@ importers:
         specifier: ^5.5.7
         version: 5.5.7(eslint-config-prettier@10.2.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0)))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(prettier@3.10.3)
       globals:
-        specifier: ^17.15.0
+        specifier: ^17.15.1
         version: 17.15.1
       husky:
         specifier: ^9.1.7
